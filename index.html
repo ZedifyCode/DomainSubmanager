@@ -1,0 +1,138 @@
+<div class="main-content">
+    <div class="panel-body">
+        <h2>Subdomain Manager 🚀</h2>
+        <div class="line"></div>
+
+        <div class="row">
+            <label>Select Main Domain:</label>
+            <select id="mainDomainSelect" onchange="loadSubdomains()">
+                <option value="">-- Select a Domain --</option>
+            </select>
+        </div>
+        
+        <div class="row" id="createSubdomainForm" style="display:none;">
+            <h3>Create Subdomain</h3>
+            <input type="text" id="subdomainPrefix" placeholder="Enter subdomain prefix (e.g., blog)">
+            <button class="btn btn-success btn-sm" onclick="createSubdomainAction()">Create</button>
+            <span id="mainDomainBase"></span>
+            <p class="help-text">Example: 'blog' will create 'blog.yourdomain.com'</p>
+        </div>
+
+        <div class="row" id="subdomainListSection" style="display:none;">
+            <h3>Existing Subdomains/Aliases</h3>
+            <table class="table table-hover" id="subdomainTable">
+                <thead>
+                    <tr>
+                        <th>Domain Name</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    loadMainDomains();
+});
+
+// Function to call the backend to get all main domains
+function loadMainDomains() {
+    $.post('/site?action=get_all_sites&name=DomainSubmanager', {}, function(data) {
+        let select = $('#mainDomainSelect');
+        select.empty().append('<option value="">-- Select a Domain --</option>');
+        if (data.status) {
+            data.msg.forEach(function(site) {
+                // Assuming name is the main domain and id is the site ID
+                select.append('<option value="' + site.id + '" data-domain="' + site.name + '">' + site.name + '</option>');
+            });
+        }
+    }, 'json');
+}
+
+// Function to call the backend to get subdomains for the selected site
+function loadSubdomains() {
+    let mainDomainSelect = $('#mainDomainSelect');
+    let siteId = mainDomainSelect.val();
+    let mainDomainName = mainDomainSelect.find('option:selected').data('domain');
+    
+    $('#createSubdomainForm').hide();
+    $('#subdomainListSection').hide();
+    
+    if (!siteId) {
+        return;
+    }
+
+    // Display the base domain for creation
+    $('#mainDomainBase').text('.' + mainDomainName);
+    $('#createSubdomainForm').show();
+
+    $.post('/site?action=get_subdomains_list&name=DomainSubmanager', {main_domain_id: siteId}, function(data) {
+        let tableBody = $('#subdomainTable tbody');
+        tableBody.empty();
+
+        if (data.status) {
+            data.msg.forEach(function(domain) {
+                // Filter out the main domain itself, keeping only aliases/subdomains
+                if (domain.name !== mainDomainName) {
+                    let row = '<tr>' +
+                        '<td>' + domain.name + '</td>' +
+                        '<td><button class="btn btn-danger btn-xs" onclick="deleteSubdomainAction(' + siteId + ', \'' + domain.name + '\')">Delete</button></td>' +
+                        '</tr>';
+                    tableBody.append(row);
+                }
+            });
+            $('#subdomainListSection').show();
+        } else {
+             layer.msg(data.msg, {icon: 2});
+        }
+    }, 'json');
+}
+
+// Action to create the subdomain
+function createSubdomainAction() {
+    let siteId = $('#mainDomainSelect').val();
+    let mainDomainName = $('#mainDomainSelect').find('option:selected').data('domain');
+    let prefix = $('#subdomainPrefix').val().trim();
+    
+    if (!siteId || !prefix) {
+        layer.msg('Please select a domain and enter a prefix.', {icon: 2});
+        return;
+    }
+    
+    let fullSubdomain = prefix + '.' + mainDomainName;
+
+    layer.confirm('Are you sure you want to create subdomain ' + fullSubdomain + '?', {title: 'Create Subdomain'}, function(index) {
+        $.post('/site?action=create_subdomain&name=DomainSubmanager', {
+            main_domain_id: siteId,
+            subdomain_name: fullSubdomain,
+            domain_path: '' // Path logic can be more complex, left blank for simplicity
+        }, function(data) {
+            layer.msg(data.msg, {icon: data.status ? 1 : 2});
+            if (data.status) {
+                loadSubdomains();
+            }
+        }, 'json');
+        layer.close(index);
+    });
+}
+
+// Action to delete the subdomain
+function deleteSubdomainAction(siteId, subdomainName) {
+    layer.confirm('Are you sure you want to delete subdomain ' + subdomainName + '?', {title: 'Delete Subdomain'}, function(index) {
+        $.post('/site?action=delete_subdomain&name=DomainSubmanager', {
+            main_domain_id: siteId,
+            subdomain_name: subdomainName
+        }, function(data) {
+            layer.msg(data.msg, {icon: data.status ? 1 : 2});
+            if (data.status) {
+                loadSubdomains();
+            }
+        }, 'json');
+        layer.close(index);
+    });
+}
+</script>
