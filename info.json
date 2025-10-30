@@ -1,0 +1,10 @@
+{
+    "name": "DomainSubmanager",
+    "title": "Domain Subdomain Manager",
+    "author": "Dominic Nshimba",
+    "version": "1.0",
+    "type": "AApanel",
+    "conditions": [
+        "Linux"
+    ]
+}
